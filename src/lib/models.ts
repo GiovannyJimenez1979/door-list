@@ -62,6 +62,8 @@ export type AttendeeRegistration = {
   email: string;
   ticketTypeId: string;
   createdAt: string;
+  ticketCode: string;
+  ticketStatus: "valid" | "used";
 };
 
 export type DashboardData = {

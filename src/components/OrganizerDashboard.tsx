@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import { formatEventDate } from "@/lib/dates";
+import { attendeesCsv, attendeesFilename } from "@/lib/export/attendees-csv";
 import type { DashboardData } from "@/lib/models";
 import { supabase } from "@/lib/supabase/client";
 import { loadDashboard } from "@/lib/supabase/dashboard";
@@ -59,6 +60,7 @@ export default function OrganizerDashboard({ eventId }: { eventId?: string }) {
   }, [userId, eventId, reload]);
 
   const occupied = data.registrations.length;
+  const hasAttendees = occupied > 0;
   const ticketNames = new Map(data.ticketTypes.map((ticketType) => [ticketType.id, ticketType.name]));
 
   return <div className="mx-auto min-h-svh max-w-6xl px-6 pb-16 sm:px-12">
@@ -102,11 +104,18 @@ export default function OrganizerDashboard({ eventId }: { eventId?: string }) {
           <RegistrationChart eventId={eventId} />
           <section className="mt-10" aria-labelledby="attendees-title">
             <h2 id="attendees-title" className="text-2xl font-semibold">Asistentes registrados</h2>
-            {data.registrations.length === 0 ? <p className="mt-5 rounded-2xl border border-white/15 bg-neutral-900 p-6 text-neutral-400">Todavía no hay asistentes registrados.</p>
-              : <div className="mt-5 overflow-x-auto rounded-2xl border border-white/15"><table className="w-full min-w-[640px] text-left text-sm">
+            {hasAttendees && <button type="button" className="mt-5 rounded-lg bg-lime-300 px-5 py-3 font-semibold text-neutral-950 hover:bg-lime-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300" onClick={() => {
+              const url = URL.createObjectURL(new Blob([attendeesCsv(data.registrations, data.ticketTypes)], { type: "text/csv;charset=utf-8" }));
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = attendeesFilename(data.event!.title);
+              link.click();
+              URL.revokeObjectURL(url);
+            }}>Descargar CSV</button>}
+            <div className="mt-5 overflow-x-auto rounded-2xl border border-white/15"><table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="bg-neutral-900 text-neutral-400"><tr><th scope="col" className="px-5 py-4 font-medium">Nombre</th><th scope="col" className="px-5 py-4 font-medium">Correo</th><th scope="col" className="px-5 py-4 font-medium">Entrada</th><th scope="col" className="px-5 py-4 font-medium">Registro</th></tr></thead>
-                <tbody>{data.registrations.map((registration) => <tr key={registration.id} className="border-t border-white/10"><td className="px-5 py-4 font-medium">{registration.attendeeName}</td><td className="px-5 py-4 text-neutral-300">{registration.email}</td><td className="px-5 py-4 text-neutral-300">{ticketNames.get(registration.ticketTypeId) ?? "Entrada eliminada"}</td><td className="px-5 py-4 text-neutral-400">{formatEventDate(registration.createdAt)}</td></tr>)}</tbody>
-              </table></div>}
+                <tbody>{hasAttendees ? data.registrations.map((registration) => <tr key={registration.id} className="border-t border-white/10"><td className="px-5 py-4 font-medium">{registration.attendeeName}</td><td className="px-5 py-4 text-neutral-300">{registration.email}</td><td className="px-5 py-4 text-neutral-300">{ticketNames.get(registration.ticketTypeId) ?? "Entrada eliminada"}</td><td className="px-5 py-4 text-neutral-400">{formatEventDate(registration.createdAt)}</td></tr>) : <tr className="border-t border-white/10"><td colSpan={4} className="bg-neutral-900 px-5 py-4"><p className="font-semibold">Todavía no hay asistentes registrados.</p><p className="mt-2 text-neutral-400">Los registros aparecerán aquí cuando alguien reserve una entrada.</p></td></tr>}</tbody>
+              </table></div>
           </section>
         </> : <div className="mt-8 rounded-2xl border border-white/15 bg-neutral-900 p-6"><h1 className="text-4xl font-semibold tracking-tight">Evento no disponible</h1><p className="mt-3 text-neutral-400">No encontramos este evento entre tus eventos.</p></div>
         : <>

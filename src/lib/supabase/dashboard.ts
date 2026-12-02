@@ -7,6 +7,7 @@ type RegistrationRow = {
   email: string;
   ticket_type_id: string;
   created_at: string;
+  tickets: { code: string; status: "valid" | "used" } | { code: string; status: "valid" | "used" }[];
 };
 
 const pageSize = 1000;
@@ -51,8 +52,9 @@ export async function loadDashboard(userId: string, eventId?: string): Promise<D
   const registrations: AttendeeRegistration[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase.from("registrations")
-      .select("id,attendee_name,email,ticket_type_id,created_at")
+      .select("id,attendee_name,email,ticket_type_id,created_at,tickets!inner(code,status)")
       .eq("event_id", eventId)
+      .in("tickets.status", ["valid", "used"])
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + pageSize - 1);
@@ -64,6 +66,8 @@ export async function loadDashboard(userId: string, eventId?: string): Promise<D
       email: row.email,
       ticketTypeId: row.ticket_type_id,
       createdAt: row.created_at,
+      ticketCode: (Array.isArray(row.tickets) ? row.tickets[0] : row.tickets).code,
+      ticketStatus: (Array.isArray(row.tickets) ? row.tickets[0] : row.tickets).status,
     })));
     if (rows.length < pageSize) break;
   }
